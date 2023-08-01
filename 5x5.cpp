@@ -6,18 +6,48 @@
 #include "tool.h"
 using namespace std;
 
+struct Puzzle;
+class Map;
+Puzzle get5x5();
+string submit(Puzzle p, Map m);
+void hallSubmit(string solparams);
+void dfs(int t, Map m, Puzzle p);
+class MD5;
+
+/* MD5 consts */
+#define A 0x67452301
+#define B 0xefcdab89
+#define C 0x98badcfe
+#define D 0x10325476
+const char str16[] = "0123456789abcdef";
+const unsigned int T[] = {
+	0xd76aa478,0xe8c7b756,0x242070db,0xc1bdceee,
+	0xf57c0faf,0x4787c62a,0xa8304613,0xfd469501,
+	0x698098d8,0x8b44f7af,0xffff5bb1,0x895cd7be,
+	0x6b901122,0xfd987193,0xa679438e,0x49b40821,
+	0xf61e2562,0xc040b340,0x265e5a51,0xe9b6c7aa,
+	0xd62f105d,0x02441453,0xd8a1e681,0xe7d3fbc8,
+	0x21e1cde6,0xc33707d6,0xf4d50d87,0x455a14ed,
+	0xa9e3e905,0xfcefa3f8,0x676f02d9,0x8d2a4c8a,
+	0xfffa3942,0x8771f681,0x6d9d6122,0xfde5380c,
+	0xa4beea44,0x4bdecfa9,0xf6bb4b60,0xbebfbc70,
+	0x289b7ec6,0xeaa127fa,0xd4ef3085,0x04881d05,
+	0xd9d4d039,0xe6db99e5,0x1fa27cf8,0xc4ac5665,
+	0xf4292244,0x432aff97,0xab9423a7,0xfc93a039,
+	0x655b59c3,0x8f0ccc92,0xffeff47d,0x85845dd1,
+	0x6fa87e4f,0xfe2ce6e0,0xa3014314,0x4e0811a1,
+	0xf7537e82,0xbd3af235,0x2ad7d2bb,0xeb86d391 };
+const unsigned int s[] = { 7,12,17,22,7,12,17,22,7,12,17,22,7,12,17,22,
+						   5,9,14,20,5,9,14,20,5,9,14,20,5,9,14,20,
+						   4,11,16,23,4,11,16,23,4,11,16,23,4,11,16,23,
+						   6,10,15,21,6,10,15,21,6,10,15,21,6,10,15,21 };
+/* MD5 consts end */
 
 struct Puzzle {
 	string task;
 	string hash;
 	string param;
 };
-
-class Map;
-Puzzle get5x5();
-string submit(Puzzle p, Map m);
-void hallSubmit(string solparams);
-
 
 class Map {
 public:
@@ -27,11 +57,19 @@ public:
 		memset(con, 0, sizeof(con));
 		memset(yn, 0, sizeof(yn));
 	}
+	string clue[2][5];
+
 	void printm();
-	bool check(Puzzle p);
+	bool check(string task);
 	bool checkCol(int t, string sclue);
 	bool checkRow(int t, string sclue);
 	string serialize();
+	string getClueCol(int t);
+	string getClueRow(int t);
+	void setConfrim(int i, int j, bool con);
+	void setBlock(int i, int j, bool yn);
+	void makeClue();
+	string getClue();
 };
 
 void Map::printm() {
@@ -48,8 +86,8 @@ void Map::printm() {
 	}
 }
 
-bool Map::check(Puzzle p) {
-	int j = 0;
+bool Map::check(string task) {
+	/*int j = 0;
 	for (int i = 0; i < 5; i++) {
 		string buff = "";
 		while (p.task[j] != '/') {
@@ -73,7 +111,9 @@ bool Map::check(Puzzle p) {
 		}
 	}
 	cout << "[LOG] state " << serialize() << " made through check func" << endl;
-	return true;
+	return true;*/
+	cout << getClue() << endl;
+	return getClue() == task;
 }
 
 bool Map::checkCol(int t, string sclue) {
@@ -140,9 +180,84 @@ string Map::serialize() {
 	return t;
 }
 
+string Map::getClueCol(int t) {
+	vector<int> stat;
+	int goon = 0;
+	for (int i = 0; i < 5; i++) {
+		if (yn[i][t]) {
+			goon++;
+		}
+		else {
+			if(goon != 0) stat.push_back(goon);
+			goon = 0;
+		}
+	}
+	if(goon != 0) stat.push_back(goon);
+	string buff = "";
+	for (int i = 0; i < stat.size(); i++) {
+		buff += (stat[i] + '0');
+		buff += '.';
+	}
+	cout << stat.size() << " " << buff << endl;
+	return buff.substr(0, buff.size() - 1);
+}
+
+string Map::getClueRow(int t) {
+	vector<int> stat;
+	int goon = 0;
+	for (int i = 0; i < 5; i++) {
+		if (yn[t][i]) {
+			goon++;
+		}
+		else {
+			stat.push_back(goon);
+			goon = 0;
+		}
+	}
+	stat.push_back(goon);
+	string buff = "";
+	for (int i = 0; i < stat.size(); i++) {
+		if (stat[i] == 0) continue;
+		buff += (stat[i] + '0');
+		buff += '.';
+	}
+	return buff.substr(0, buff.size() - 1);
+}
+
+void Map::setConfrim(int i, int j, bool conn) {
+	con[i][j] = conn;
+}
+
+void Map::setBlock(int i, int j, bool ynn) {
+	yn[i][j] = ynn;
+	clue[0][j] = getClueCol(j);
+	clue[1][i] = getClueRow(i);
+}
+
+// 制作
+void Map::makeClue() {
+	for(int i = 0; i < 5; i++) {
+		clue[0][i] = getClueCol(i);
+		clue[i][i] = getClueRow(i);
+	}
+}
+
+// 获取
+string Map::getClue() {
+	string buff = "";
+	for (int i = 0; i < 2; i++) {
+		for (int j = 0; j < 5; j++) {
+			buff += clue[i][j] + '/';
+		}
+	}
+	return buff.substr(0, buff.size() - 1);
+}
+
+/*****************************************/
+
 void dfs(int t, Map m, Puzzle p) {
 	if (t > 24) {
-		if (m.check(p)) {
+		if (m.check(p.task)) {
 			m.printm();
 			cout << "[LOG] submit." << endl;
 			string solparams = submit(p, m);
@@ -154,9 +269,9 @@ void dfs(int t, Map m, Puzzle p) {
 	int i = t / 5;
 	int j = t % 5;
 	m.con[i][j] = true;
-	m.yn[i][j] = true;
+	m.setBlock(i, j, 1);
 	dfs(t + 1, m, p);
-	m.yn[i][j] = false;
+	m.setBlock(i, j, 0);
 	dfs(t + 1, m, p);
 	m.con[i][j] = false;
 }
@@ -259,32 +374,42 @@ void hallSubmit(string solparams) {
 	}
 }
 
-#define A 0x67452301
-#define B 0xefcdab89
-#define C 0x98badcfe
-#define D 0x10325476
-const char str16[] = "0123456789abcdef";
-const unsigned int T[] = {
-	0xd76aa478,0xe8c7b756,0x242070db,0xc1bdceee,
-	0xf57c0faf,0x4787c62a,0xa8304613,0xfd469501,
-	0x698098d8,0x8b44f7af,0xffff5bb1,0x895cd7be,
-	0x6b901122,0xfd987193,0xa679438e,0x49b40821,
-	0xf61e2562,0xc040b340,0x265e5a51,0xe9b6c7aa,
-	0xd62f105d,0x02441453,0xd8a1e681,0xe7d3fbc8,
-	0x21e1cde6,0xc33707d6,0xf4d50d87,0x455a14ed,
-	0xa9e3e905,0xfcefa3f8,0x676f02d9,0x8d2a4c8a,
-	0xfffa3942,0x8771f681,0x6d9d6122,0xfde5380c,
-	0xa4beea44,0x4bdecfa9,0xf6bb4b60,0xbebfbc70,
-	0x289b7ec6,0xeaa127fa,0xd4ef3085,0x04881d05,
-	0xd9d4d039,0xe6db99e5,0x1fa27cf8,0xc4ac5665,
-	0xf4292244,0x432aff97,0xab9423a7,0xfc93a039,
-	0x655b59c3,0x8f0ccc92,0xffeff47d,0x85845dd1,
-	0x6fa87e4f,0xfe2ce6e0,0xa3014314,0x4e0811a1,
-	0xf7537e82,0xbd3af235,0x2ad7d2bb,0xeb86d391 };
-const unsigned int s[] = { 7,12,17,22,7,12,17,22,7,12,17,22,7,12,17,22,
-						   5,9,14,20,5,9,14,20,5,9,14,20,5,9,14,20,
-						   4,11,16,23,4,11,16,23,4,11,16,23,4,11,16,23,
-						   6,10,15,21,6,10,15,21,6,10,15,21,6,10,15,21 };
+
+
+
+int main() {
+	//Puzzle p = get5x5();
+	//cout << p.task << endl;
+	//cout << p.hash << endl;
+	//cout << p.param << endl;
+	//Map m;
+	//dfs(0, m, p);
+
+	Map m;
+	m.yn[1][0] = 1;
+	m.yn[1][1] = 1;
+	m.yn[2][1] = 1;
+	m.yn[3][1] = 1;
+	m.yn[0][2] = 1;
+	m.yn[0][3] = 1;
+	m.yn[0][4] = 1;
+	m.yn[2][3] = 1;
+	m.yn[2][4] = 1;
+	m.yn[3][3] = 1;
+	m.yn[3][4] = 1;
+	m.yn[4][3] = 1;
+	m.yn[4][4] = 1;
+	m.makeClue();
+	cout << m.check("3/2/1.2/1.2/2/1/3/1/1.3/1.3");
+}
+
+
+
+
+
+
+/* Tool MD5 */
+
 class MD5 {
 private:
 	unsigned int tempA, tempB, tempC, tempD, strlength;
@@ -401,27 +526,3 @@ public:
 	}
 };
 
-int main() {
-	Puzzle p = get5x5();
-	cout << p.task << endl;
-	cout << p.hash << endl;
-	cout << p.param << endl;
-	Map m;
-	dfs(0, m, p);
-
-	/*Map m;
-	m.yn[1][0] = 1;
-	m.yn[1][1] = 1;
-	m.yn[2][1] = 1;
-	m.yn[3][1] = 1;
-	m.yn[0][2] = 1;
-	m.yn[0][3] = 1;
-	m.yn[0][4] = 1;
-	m.yn[2][3] = 1;
-	m.yn[2][4] = 1;
-	m.yn[3][3] = 1;
-	m.yn[3][4] = 1;
-	m.yn[4][3] = 1;
-	m.yn[4][4] = 1;
-	m.check("3/2/1.2/1.2/2/1/3/1/1.3/1.3");*/
-}
