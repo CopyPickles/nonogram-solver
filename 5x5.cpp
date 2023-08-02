@@ -61,8 +61,6 @@ public:
 
 	void printm();
 	bool check(string task);
-	bool checkCol(int t, string sclue);
-	bool checkRow(int t, string sclue);
 	string serialize();
 	string getClueCol(int t);
 	string getClueRow(int t);
@@ -87,87 +85,7 @@ void Map::printm() {
 }
 
 bool Map::check(string task) {
-	/*int j = 0;
-	for (int i = 0; i < 5; i++) {
-		string buff = "";
-		while (p.task[j] != '/') {
-			buff += p.task[j];
-			j++;
-		}
-		j++;
-		if (!checkCol(i, buff)) {
-			return false;
-		}
-	}
-	for (int i = 0; i < 5; i++) {
-		string buff = "";
-		while (p.task[j] != '/' && j != p.task.size()) {
-			buff += p.task[j];
-			j++;
-		}
-		j++;
-		if (!checkRow(i, buff)) {
-			return false;
-		}
-	}
-	cout << "[LOG] state " << serialize() << " made through check func" << endl;
-	return true;*/
-	cout << getClue() << endl;
 	return getClue() == task;
-}
-
-bool Map::checkCol(int t, string sclue) {
-	vector<int> stat;
-	int goon = 0;
-	for (int i = 0; i < 5; i++) {
-		if (yn[i][t]) {
-			goon++;
-		}
-		else {
-			if (goon != 0) {
-				stat.push_back(goon);
-			}
-			goon = 0;
-		}
-	}
-	if (goon != 0) {
-		stat.push_back(goon);
-	}
-	string buff = "";
-	for (int i = 0; i < stat.size(); i++) {
-		buff += (stat[i] + '0');
-		if (i < stat.size() - 1) {
-			buff += '.';
-		}
-	}
-	return buff == sclue;
-}
-
-bool Map::checkRow(int t, string sclue) {
-	vector<int> stat;
-	int goon = 0;
-	for (int i = 0; i < 5; i++) {
-		if (yn[t][i]) {
-			goon++;
-		}
-		else {
-			if (goon != 0) {
-				stat.push_back(goon);
-			}
-			goon = 0;
-		}
-	}
-	if (goon != 0) {
-		stat.push_back(goon);
-	}
-	string buff = "";
-	for (int i = 0; i < stat.size(); i++) {
-		buff += (stat[i] + '0');
-		if (i < stat.size() - 1) {
-			buff += '.';
-		}
-	}
-	return buff == sclue;
 }
 
 string Map::serialize() {
@@ -188,17 +106,16 @@ string Map::getClueCol(int t) {
 			goon++;
 		}
 		else {
-			if(goon != 0) stat.push_back(goon);
+			if (goon != 0) stat.push_back(goon);
 			goon = 0;
 		}
 	}
-	if(goon != 0) stat.push_back(goon);
+	if (goon != 0) stat.push_back(goon);
 	string buff = "";
 	for (int i = 0; i < stat.size(); i++) {
 		buff += (stat[i] + '0');
 		buff += '.';
 	}
-	cout << stat.size() << " " << buff << endl;
 	return buff.substr(0, buff.size() - 1);
 }
 
@@ -210,14 +127,13 @@ string Map::getClueRow(int t) {
 			goon++;
 		}
 		else {
-			stat.push_back(goon);
+			if (goon != 0) stat.push_back(goon);
 			goon = 0;
 		}
 	}
-	stat.push_back(goon);
+	if (goon != 0) stat.push_back(goon);
 	string buff = "";
 	for (int i = 0; i < stat.size(); i++) {
-		if (stat[i] == 0) continue;
 		buff += (stat[i] + '0');
 		buff += '.';
 	}
@@ -230,15 +146,15 @@ void Map::setConfrim(int i, int j, bool conn) {
 
 void Map::setBlock(int i, int j, bool ynn) {
 	yn[i][j] = ynn;
-	clue[0][j] = getClueCol(j);
 	clue[1][i] = getClueRow(i);
+	clue[0][j] = getClueCol(j);
 }
 
 // 制作
 void Map::makeClue() {
-	for(int i = 0; i < 5; i++) {
+	for (int i = 0; i < 5; i++) {
 		clue[0][i] = getClueCol(i);
-		clue[i][i] = getClueRow(i);
+		clue[1][i] = getClueRow(i);
 	}
 }
 
@@ -334,7 +250,7 @@ string submit(Puzzle p, Map m) {
 		{ "param", p.param },
 		{ "w", "5" },
 		{ "h", "5" },
-		{ "ansH", "nnnnnnnnnnnnnnnnnnnnnnnnn" }, // TODO
+		{ "ansH", m.serialize() },
 		{ "ready", "+++完成+++" }
 	};
 	auto res = cli.Post("/", params);
@@ -366,11 +282,12 @@ void hallSubmit(string solparams) {
 		{ "email", "h2so4@mhyc.eu.org" } // config your email here
 	};
 	auto res = cli.Post("/hallsubmit.php", params);
-	if (res->status == 200) {
-		cout << "[LOG] hall submit returned 200 OK." << endl;
+	if (res->status == 302) {
+		cout << "[LOG] hall submit returned 302, It's OK." << endl;
 	}
 	else {
 		cout << "[ERR] hall submit faild, status code: " << res->status << endl;
+		cout << "[ERR] code 200 means network is OK but your submition isn't correct." << endl;
 	}
 }
 
@@ -378,29 +295,12 @@ void hallSubmit(string solparams) {
 
 
 int main() {
-	//Puzzle p = get5x5();
-	//cout << p.task << endl;
-	//cout << p.hash << endl;
-	//cout << p.param << endl;
-	//Map m;
-	//dfs(0, m, p);
-
+	Puzzle p = get5x5();
+	cout << p.task << endl;
+	cout << p.hash << endl;
+	cout << p.param << endl;
 	Map m;
-	m.yn[1][0] = 1;
-	m.yn[1][1] = 1;
-	m.yn[2][1] = 1;
-	m.yn[3][1] = 1;
-	m.yn[0][2] = 1;
-	m.yn[0][3] = 1;
-	m.yn[0][4] = 1;
-	m.yn[2][3] = 1;
-	m.yn[2][4] = 1;
-	m.yn[3][3] = 1;
-	m.yn[3][4] = 1;
-	m.yn[4][3] = 1;
-	m.yn[4][4] = 1;
-	m.makeClue();
-	cout << m.check("3/2/1.2/1.2/2/1/3/1/1.3/1.3");
+	dfs(0, m, p);
 }
 
 
