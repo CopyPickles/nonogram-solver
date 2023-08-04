@@ -5,6 +5,7 @@
 #include <string.h>
 #include <map>
 #include <chrono>
+#include <cstdio>
 #include "tool.h"
 #include "md5.h"
 using namespace std;
@@ -237,10 +238,10 @@ string submit(Puzzle p, string serialize) {
 	}
 	string ress = res->body;
 	string solparamsMark = "name=\"solparams\" value=\"";
-	string timeMark = "You solved the puzzle in ";
+	string timeMark = "You have solved the puzzle in ";
 	string buff = "";
 	int i = ress.find(timeMark);
-	for(i += timeMark.size(); ress[i] != '<'; i++) {
+	for (i += timeMark.size(); ress[i] != '<'; i++) {
 		buff += ress[i];
 	}
 	cout << "[LOG] time used: " << buff << endl;
@@ -262,17 +263,21 @@ void hallSubmit(string solparams) {
 	httplib::Params params{
 		{ "submitscore", "1" },
 		{ "solparams", solparams },
-		{ "robot", "1" },
+		{ "robot", "" },
 		{ "email", "h2so4@mhyc.eu.org" } // config your email here
 	};
 	auto res = cli.Post("/hallsubmit.php", params);
 	if (res->status == 302) {
 		cout << "[LOG] hall submit returned 302, It's OK." << endl;
+		freopen("submitreturn.html", "w", stdout);
+		cout << res->body;
+		fclose(stdout);
 	}
 	else {
 		cout << "[ERR] hall submit faild, status code: " << res->status << endl;
 		cout << "[ERR] code 200 means network is OK but your submition isn't correct." << endl;
 	}
+
 	return;
 }
 
@@ -313,7 +318,7 @@ int main() {
 	while (next) {
 
 		Puzzle p = get5x5();
-		cout << p.task << endl;
+		/*cout << p.task << endl;
 		cout << p.hash << endl;
 		cout << p.param << endl;
 
@@ -327,13 +332,13 @@ int main() {
 		auto duration = duration_cast<microseconds>(end - start);
 		cout << "[LOG] duration: " <<
 			double(duration.count()) * microseconds::period::num / microseconds::period::den
-			<< endl;
+			<< endl;*/
 
-		//usleep(10*1000000);
+		usleep(5 * 1000000);
 
 		string solparam = submit(p, bru[p.hash]);
 
-
+		cout << solparam << endl;
 
 		hallSubmit(solparam);
 		cout << "* Go and solve next puzzle? (y/other)" << endl;
