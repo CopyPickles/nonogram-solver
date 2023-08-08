@@ -15,9 +15,9 @@ using namespace chrono;
 
 struct Puzzle;
 class Map;
-Puzzle get5x5();
-string submit(Puzzle p, Map m);
-void hallSubmit(string solparams);
+Puzzle get5x5(string token);
+string submit(Puzzle p, Map m, string token);
+void hallSubmit(string solparams, string token);
 void dfs(int t, Map m, map<string, string>& bru, md5::MD5& hasher);
 
 
@@ -141,6 +141,9 @@ string Map::getClue() {
 	string buff = "";
 	for (int i = 0; i < 2; i++) {
 		for (int j = 0; j < 5; j++) {
+			if(clue[i][j] == "") {
+				return "";
+			}
 			buff += clue[i][j] + '/';
 		}
 	}
@@ -151,29 +154,40 @@ string Map::getClue() {
 
 void dfs(int t, Map m, map<string, string>& bru, md5::MD5& hasher) {
 	if (t > 24) {
+		if (m.serialize().substr(5) == "ynnnnnnnnnnnnnnnnnnn") {
+			cout << m.serialize() << endl;
+		}
+		if(m.getClue() == "") {
+			return;
+		}
 		string sol = m.getClue() + m.serialize();
 		string hashedSol = hasher.digestString(&(sol)[0]);
 		bru[hashedSol] = m.serialize();
-		if (m.serialize() == "nyyyyynyyyynnnynnynnnnyny") {
-			cout << "(" << m.getClue() << m.serialize() << ")" << endl;
-			cout << hashedSol << endl;
-		}
 		return;
 	}
 	int i = t / 5;
 	int j = t % 5;
-	m.con[i][j] = true;
 	m.setBlock(i, j, 1);
 	dfs(t + 1, m, bru, hasher);
 	m.setBlock(i, j, 0);
 	dfs(t + 1, m, bru, hasher);
-	m.con[i][j] = false;
 }
 
-Puzzle get5x5() {
+string getToken() {
+	freopen("apitoken.txt", "r", stdin);
+	string s;
+	cin >> s;
+	fclose(stdin);
+	return s;
+}
+
+Puzzle get5x5(string token) {
 	Puzzle puz;
 	httplib::Client cli("https://www.puzzle-nonograms.com");
-	auto resp = cli.Get("/");
+	httplib::Headers headers = {
+		{ "Cookie", token }
+	};
+	auto resp = cli.Get("/", headers);
 	if (resp->status != 200) {
 		cout << "[ERR] http GET faild when getting puzzle, status code: " << resp->status << endl;
 		return puz;
@@ -219,8 +233,11 @@ Puzzle get5x5() {
 	return puz;
 }
 
-string submit(Puzzle p, string serialize) {
+string submit(Puzzle p, string serialize, string token) {
 	httplib::Client cli("https://www.puzzle-nonograms.com");
+	httplib::Headers headers{
+		{ "Cookie", token }
+	};
 	httplib::Params params{
 		{ "robot", "1" },
 		{ "b", "1" },
@@ -229,9 +246,9 @@ string submit(Puzzle p, string serialize) {
 		{ "w", "5" },
 		{ "h", "5" },
 		{ "ansH", serialize },
-		{ "ready", "+++完成+++" }
+		{ "ready", "+++Done+++" }
 	};
-	auto res = cli.Post("/", params);
+	auto res = cli.Post("/", headers, params);
 	if (res->status != 200) {
 		cout << "[ERR] http POST faild when submitting, status code: " << res->status << endl;
 		return "";
@@ -258,26 +275,22 @@ string submit(Puzzle p, string serialize) {
 	return buff;
 }
 
-void hallSubmit(string solparams) {
+void hallSubmit(string solparams, string token) {
 	httplib::Client cli("https://www.puzzle-nonograms.com");
-	httplib::Params params{
-		{ "submitscore", "1" },
-		{ "solparams", solparams },
-		{ "robot", "" },
-		{ "email", "h2so4@mhyc.eu.org" } // config your email here
+	httplib::Headers headers{
+		{ "Cookie", token }
 	};
-	auto res = cli.Post("/hallsubmit.php", params);
+	httplib::Params params{
+		{ "solparams", solparams },
+		{ "robot", "" }
+	};
+	auto res = cli.Post("/hallsubmit.php", headers, params);
 	if (res->status == 302) {
 		cout << "[LOG] hall submit returned 302, It's OK." << endl;
-		freopen("submitreturn.html", "w", stdout);
-		cout << res->body;
-		fclose(stdout);
 	}
 	else {
 		cout << "[ERR] hall submit faild, status code: " << res->status << endl;
-		cout << "[ERR] code 200 means network is OK but your submition isn't correct." << endl;
 	}
-
 	return;
 }
 
@@ -288,36 +301,21 @@ int main() {
 	Map m;
 	md5::MD5 hasher;
 
-	cout << "start dfs." << endl;;
-
+	auto start = system_clock::now();
+	cout << "[LOG] start dfs" << endl;
 	dfs(0, m, bru, hasher);
-
-	cout << "dfs end." << endl;
-
-	/*m.setBlock(0, 1, 1);
-	m.setBlock(2, 0, 1);
-	m.setBlock(1, 0, 1);
-	m.setBlock(0, 2, 1);
-	m.setBlock(0, 3, 1);
-	m.setBlock(0, 4, 1);
-	m.setBlock(1, 2, 1);
-	m.setBlock(1, 3, 1);
-	m.setBlock(1, 4, 1);
-	m.setBlock(2, 4, 1);
-	m.setBlock(3, 2, 1);
-	m.setBlock(4, 2, 1);
-	m.setBlock(4, 4, 1);
-
-	cout << m.serialize() << endl;
-	cout << m.check("2/1/2.2/2/3.1/4/1.3/1.1/1/1.1") << endl;
-
-	cout << hasher.encode(m.getClue() + m.serialize()) << endl;*/
+	auto end = system_clock::now();
+	auto duration = duration_cast<microseconds>(end - start);
+	cout << "[LOG] dfs end, time cost: " <<
+			double(duration.count()) * microseconds::period::num / microseconds::period::den
+			<< endl;
 
 	bool next = true;
+	string token = getToken();
 
 	while (next) {
 
-		Puzzle p = get5x5();
+		Puzzle p = get5x5(token);
 		/*cout << p.task << endl;
 		cout << p.hash << endl;
 		cout << p.param << endl;
@@ -334,16 +332,13 @@ int main() {
 			double(duration.count()) * microseconds::period::num / microseconds::period::den
 			<< endl;*/
 
-		usleep(5 * 1000000);
+		usleep(7 * 1000000);
 
-		string solparam = submit(p, bru[p.hash]);
+		string solparam = submit(p, bru[p.hash], token);
 
 		cout << solparam << endl;
 
-		hallSubmit(solparam);
-		cout << "* Go and solve next puzzle? (y/other)" << endl;
-		string s;
-		cin >> s;
+		hallSubmit(solparam, token);
 		//next = s == "y" || s == "Y";
 	}
 
