@@ -141,7 +141,7 @@ string Map::getClue() {
 	string buff = "";
 	for (int i = 0; i < 2; i++) {
 		for (int j = 0; j < 5; j++) {
-			if(clue[i][j] == "") {
+			if (clue[i][j] == "") {
 				return "";
 			}
 			buff += clue[i][j] + '/';
@@ -152,12 +152,13 @@ string Map::getClue() {
 
 /*****************************************/
 
-void dfs(int t, Map m, map<string, string>& bru, md5::MD5& hasher) {
+void dfs(int t, Map m, map<string, string>& bru, md5::MD5& hasher, int& cnt) {
 	if (t > 24) {
-		if (m.serialize().substr(5) == "ynnnnnnnnnnnnnnnnnnn") {
-			cout << m.serialize() << endl;
+		cnt++;
+		if (cnt % (1 << 20) == 0) {
+			cout << (cnt / 335544.32) << "%" << endl;
 		}
-		if(m.getClue() == "") {
+		if (m.getClue() == "") {
 			return;
 		}
 		string sol = m.getClue() + m.serialize();
@@ -168,9 +169,9 @@ void dfs(int t, Map m, map<string, string>& bru, md5::MD5& hasher) {
 	int i = t / 5;
 	int j = t % 5;
 	m.setBlock(i, j, 1);
-	dfs(t + 1, m, bru, hasher);
+	dfs(t + 1, m, bru, hasher, cnt);
 	m.setBlock(i, j, 0);
-	dfs(t + 1, m, bru, hasher);
+	dfs(t + 1, m, bru, hasher, cnt);
 }
 
 string getToken() {
@@ -184,10 +185,20 @@ string getToken() {
 Puzzle get5x5(string token) {
 	Puzzle puz;
 	httplib::Client cli("https://www.puzzle-nonograms.com");
+	cli.set_keep_alive(true);
+	cli.set_connection_timeout(15, 0);
 	httplib::Headers headers = {
-		{ "Cookie", token }
+		{ "Cookie", token },
+		{ "User-Agent", "Mozilla/5.0 (Windows NT 10.0; Win64; x64; rv:109.0) Gecko/20100101 Firefox/116.0" },
+		{ "Content-Type", "application/x-www-form-urlencoded" }
 	};
-	auto resp = cli.Get("/", headers);
+	httplib::Params params{
+		{ "new", "+++New+Puzzle+++" },
+		{ "size", "0" },
+		{ "w", "5" },
+		{ "h", "5" }
+	};
+	auto resp = cli.Post("/", headers, params);
 	if (resp->status != 200) {
 		cout << "[ERR] http GET faild when getting puzzle, status code: " << resp->status << endl;
 		return puz;
@@ -202,41 +213,45 @@ Puzzle get5x5(string token) {
 		cout << "[ERR] no task found" << endl;
 		return puz;
 	}
-	cout << "[LOG] task found" << endl;
 	string buff = "";
 	for (i += taskMark.size(); ress[i] != '\''; i++) {
 		buff += ress[i];
 	}
 	puz.task = buff;
+	cout << "[LOG] task found: " << buff << endl;
 	i = ress.find(hashMark);
 	if (i >= ress.length()) {
 		cout << "[ERR] no hash found" << endl;
 		return puz;
 	}
-	cout << "[LOG] hash found" << endl;
 	buff = "";
 	for (i += hashMark.size(); ress[i] != '\''; i++) {
 		buff += ress[i];
 	}
 	puz.hash = buff;
+	cout << "[LOG] hash found: " << buff << endl;
 	i = ress.find(paramMark);
 	if (i >= ress.length()) {
 		cout << "[ERR] no param found" << endl;
 		return puz;
 	}
-	cout << "[LOG] param found" << endl;
 	buff = "";
 	for (i += paramMark.size(); ress[i] != '\"'; i++) {
 		buff += ress[i];
 	}
 	puz.param = buff;
+	cout << "[LOG] param found" << endl;
 	return puz;
 }
 
 string submit(Puzzle p, string serialize, string token) {
 	httplib::Client cli("https://www.puzzle-nonograms.com");
+	cli.set_keep_alive(true);
+	cli.set_connection_timeout(15, 0);
 	httplib::Headers headers{
-		{ "Cookie", token }
+		{ "Cookie", token },
+		{ "User-Agent", "Mozilla/5.0 (Windows NT 10.0; Win64; x64; rv:109.0) Gecko/20100101 Firefox/116.0" },
+		{ "Content-Type", "application/x-www-form-urlencoded" }
 	};
 	httplib::Params params{
 		{ "robot", "1" },
@@ -277,12 +292,17 @@ string submit(Puzzle p, string serialize, string token) {
 
 void hallSubmit(string solparams, string token) {
 	httplib::Client cli("https://www.puzzle-nonograms.com");
+	cli.set_follow_location(true);
+	cli.set_keep_alive(true);
+	cli.set_connection_timeout(15, 0);
 	httplib::Headers headers{
-		{ "Cookie", token }
+		{ "Cookie", token },
+		{ "User-Agent", "Mozilla/5.0 (Windows NT 10.0; Win64; x64; rv:109.0) Gecko/20100101 Firefox/116.0" },
+		{ "Content-Type", "application/x-www-form-urlencoded" }
 	};
 	httplib::Params params{
 		{ "solparams", solparams },
-		{ "robot", "" }
+		{ "robot", "1" },
 	};
 	auto res = cli.Post("/hallsubmit.php", headers, params);
 	if (res->status == 302) {
@@ -290,6 +310,13 @@ void hallSubmit(string solparams, string token) {
 	}
 	else {
 		cout << "[ERR] hall submit faild, status code: " << res->status << endl;
+	}
+	try {
+		string body = res->body;
+		cout << body << endl;
+	}
+	catch (const char* msg) {
+		cout << msg << endl;
 	}
 	return;
 }
@@ -303,12 +330,13 @@ int main() {
 
 	auto start = system_clock::now();
 	cout << "[LOG] start dfs" << endl;
-	dfs(0, m, bru, hasher);
+	int cnt = 0;
+	dfs(0, m, bru, hasher, cnt);
 	auto end = system_clock::now();
 	auto duration = duration_cast<microseconds>(end - start);
 	cout << "[LOG] dfs end, time cost: " <<
-			double(duration.count()) * microseconds::period::num / microseconds::period::den
-			<< endl;
+		double(duration.count()) * microseconds::period::num / microseconds::period::den
+		<< endl;
 
 	bool next = true;
 	string token = getToken();
@@ -316,30 +344,15 @@ int main() {
 	while (next) {
 
 		Puzzle p = get5x5(token);
-		/*cout << p.task << endl;
-		cout << p.hash << endl;
-		cout << p.param << endl;
-
-		cout << "[LOG] timer start" << endl;
-		auto start = system_clock::now();
 
 		cout << bru[p.hash] << endl;
 
-		auto end = system_clock::now();
-		cout << "[LOG] timer stop" << endl;
-		auto duration = duration_cast<microseconds>(end - start);
-		cout << "[LOG] duration: " <<
-			double(duration.count()) * microseconds::period::num / microseconds::period::den
-			<< endl;*/
-
-		usleep(7 * 1000000);
+		usleep(5 * 1000000);
 
 		string solparam = submit(p, bru[p.hash], token);
 
-		cout << solparam << endl;
-
 		hallSubmit(solparam, token);
-		//next = s == "y" || s == "Y";
+
 	}
 
 
