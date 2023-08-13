@@ -311,13 +311,6 @@ void hallSubmit(string solparams, string token) {
 	else {
 		cout << "[ERR] hall submit faild, status code: " << res->status << endl;
 	}
-	try {
-		string body = res->body;
-		cout << body << endl;
-	}
-	catch (const char* msg) {
-		cout << msg << endl;
-	}
 	return;
 }
 
@@ -329,12 +322,12 @@ int main() {
 	md5::MD5 hasher;
 
 	auto start = system_clock::now();
-	cout << "[LOG] start dfs" << endl;
+	cout << "[LOG] start dfs init" << endl;
 	int cnt = 0;
 	dfs(0, m, bru, hasher, cnt);
 	auto end = system_clock::now();
 	auto duration = duration_cast<microseconds>(end - start);
-	cout << "[LOG] dfs end, time cost: " <<
+	cout << "[LOG] dfs init end, time cost: " <<
 		double(duration.count()) * microseconds::period::num / microseconds::period::den
 		<< endl;
 
