@@ -366,7 +366,7 @@ string uriEncode(string s) {
 
 void printPercent(float p) {
 	p = int(p * 100 + 0.5) / 100.0;
-	//printf("\r");
+	printf("\r");
 	cout << "[";
 	int a = p / 10;
 	for (int i = 0; i < a; i++) {
@@ -380,5 +380,6 @@ void printPercent(float p) {
 		cout << " ";
 	}
 	cout << "] ";
-	cout << p << "%     ";
+	cout << p << "%   ";
+	cout.flush();
 }
