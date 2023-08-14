@@ -6,7 +6,7 @@
 #include <map>
 #include <chrono>
 #include <cstdio>
-#include "tool.h"
+#include <regex>
 #include "md5.h"
 using namespace std;
 using namespace chrono;
@@ -19,6 +19,7 @@ Puzzle get5x5(string token);
 string submit(Puzzle p, Map m, string token);
 void hallSubmit(string solparams, string token);
 void dfs(int t, Map m, map<string, string>& bru, md5::MD5& hasher);
+string uriencode(string s);
 
 
 struct Puzzle {
@@ -174,21 +175,12 @@ void dfs(int t, Map m, map<string, string>& bru, md5::MD5& hasher, int& cnt) {
 	dfs(t + 1, m, bru, hasher, cnt);
 }
 
-string getToken() {
-	freopen("apitoken.txt", "r", stdin);
-	string s;
-	cin >> s;
-	fclose(stdin);
-	return s;
-}
-
-Puzzle get5x5(string token) {
+Puzzle get5x5() {
 	Puzzle puz;
 	httplib::Client cli("https://www.puzzle-nonograms.com");
 	cli.set_keep_alive(true);
 	cli.set_connection_timeout(15, 0);
 	httplib::Headers headers = {
-		{ "Cookie", token },
 		{ "User-Agent", "Mozilla/5.0 (Windows NT 10.0; Win64; x64; rv:109.0) Gecko/20100101 Firefox/116.0" },
 		{ "Content-Type", "application/x-www-form-urlencoded" }
 	};
@@ -244,12 +236,11 @@ Puzzle get5x5(string token) {
 	return puz;
 }
 
-string submit(Puzzle p, string serialize, string token) {
+string submit(Puzzle p, string serialize) {
 	httplib::Client cli("https://www.puzzle-nonograms.com");
 	cli.set_keep_alive(true);
 	cli.set_connection_timeout(15, 0);
 	httplib::Headers headers{
-		{ "Cookie", token },
 		{ "User-Agent", "Mozilla/5.0 (Windows NT 10.0; Win64; x64; rv:109.0) Gecko/20100101 Firefox/116.0" },
 		{ "Content-Type", "application/x-www-form-urlencoded" }
 	};
@@ -290,21 +281,13 @@ string submit(Puzzle p, string serialize, string token) {
 	return buff;
 }
 
-void hallSubmit(string solparams, string token) {
+void hallSubmit(string solparams, string email) {
 	httplib::Client cli("https://www.puzzle-nonograms.com");
 	cli.set_follow_location(true);
 	cli.set_keep_alive(true);
 	cli.set_connection_timeout(15, 0);
-	httplib::Headers headers{
-		{ "Cookie", token },
-		{ "User-Agent", "Mozilla/5.0 (Windows NT 10.0; Win64; x64; rv:109.0) Gecko/20100101 Firefox/116.0" },
-		{ "Content-Type", "application/x-www-form-urlencoded" }
-	};
-	httplib::Params params{
-		{ "solparams", solparams },
-		{ "robot", "1" },
-	};
-	auto res = cli.Post("/hallsubmit.php", headers, params);
+	string body = uriencode("submitscore=1&solparams=" + solparams + "&robot=&email=" + email);
+	auto res = cli.Post("/hallsubmit.php", body, "application/x-www-form-urlencoded");
 	if (res->status == 302) {
 		cout << "[LOG] hall submit returned 302, It's OK." << endl;
 	}
@@ -316,6 +299,8 @@ void hallSubmit(string solparams, string token) {
 
 
 int main() {
+
+	string email = "h2so4@mhyc.eu.org";
 
 	map<string, string> bru;
 	Map m;
@@ -332,19 +317,18 @@ int main() {
 		<< endl;
 
 	bool next = true;
-	string token = getToken();
 
 	while (next) {
 
-		Puzzle p = get5x5(token);
+		Puzzle p = get5x5();
 
 		cout << bru[p.hash] << endl;
 
-		usleep(5 * 1000000);
+		usleep(7 * 1000000);
 
-		string solparam = submit(p, bru[p.hash], token);
+		string solparam = submit(p, bru[p.hash]);
 
-		hallSubmit(solparam, token);
+		hallSubmit(solparam, email);
 
 	}
 
@@ -352,5 +336,14 @@ int main() {
 	return 0;
 }
 
-
-
+// this is not a complete uri encode function
+// it only encode characters useful here
+string uriencode(string s) {
+	return regex_replace(
+		regex_replace(
+			regex_replace(
+				regex_replace(s, regex("="), "%3D"),
+				regex("@"), "%40"),
+				regex("+"), "%2B"),
+				regex("/"), "%2F");
+}
