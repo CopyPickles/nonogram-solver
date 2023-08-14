@@ -19,7 +19,9 @@ Puzzle get5x5(string token);
 string submit(Puzzle p, Map m, string token);
 void hallSubmit(string solparams, string token);
 void dfs(int t, Map m, map<string, string>& bru, md5::MD5& hasher);
-string uriencode(string s);
+string replaceax(string s, string a, string x);
+string uriEncode(string s);
+void printPercent(float percnet);
 
 
 struct Puzzle {
@@ -157,7 +159,7 @@ void dfs(int t, Map m, map<string, string>& bru, md5::MD5& hasher, int& cnt) {
 	if (t > 24) {
 		cnt++;
 		if (cnt % (1 << 20) == 0) {
-			cout << (cnt / 335544.32) << "%" << endl;
+			printPercent(cnt / 335544.32);
 		}
 		if (m.getClue() == "") {
 			return;
@@ -286,7 +288,7 @@ void hallSubmit(string solparams, string email) {
 	cli.set_follow_location(true);
 	cli.set_keep_alive(true);
 	cli.set_connection_timeout(15, 0);
-	string body = uriencode("submitscore=1&solparams=" + solparams + "&robot=&email=" + email);
+	string body = uriEncode("submitscore=1&solparams=" + solparams + "&robot=&email=" + email);
 	auto res = cli.Post("/hallsubmit.php", body, "application/x-www-form-urlencoded");
 	if (res->status == 302) {
 		cout << "[LOG] hall submit returned 302, It's OK." << endl;
@@ -302,6 +304,8 @@ int main() {
 
 	string email = "h2so4@mhyc.eu.org";
 
+	cout << "[LOG] email: " << email << endl;
+
 	map<string, string> bru;
 	Map m;
 	md5::MD5 hasher;
@@ -312,7 +316,7 @@ int main() {
 	dfs(0, m, bru, hasher, cnt);
 	auto end = system_clock::now();
 	auto duration = duration_cast<microseconds>(end - start);
-	cout << "[LOG] dfs init end, time cost: " <<
+	cout << endl << "[LOG] dfs init end, time cost: " <<
 		double(duration.count()) * microseconds::period::num / microseconds::period::den
 		<< endl;
 
@@ -336,14 +340,45 @@ int main() {
 	return 0;
 }
 
+
+string replaceax(string s, string a, string x) {
+	int al = a.length();
+	int sl = s.length();
+	int pos = s.find(a);
+	while (pos < sl && pos >= 0) {
+		s.replace(pos, al, x);
+		pos = s.find(a);
+	}
+	return s;
+}
+
 // this is not a complete uri encode function
 // it only encode characters useful here
-string uriencode(string s) {
-	return regex_replace(
-		regex_replace(
-			regex_replace(
-				regex_replace(s, regex("="), "%3D"),
-				regex("@"), "%40"),
-				regex("+"), "%2B"),
-				regex("/"), "%2F");
+string uriEncode(string s) {
+	return replaceax(
+		replaceax(
+			replaceax(
+				replaceax(s, "/", "%2F"),
+				"+", "%2B"),
+			"@", "%40"),
+		"=", "%3D");
+}
+
+void printPercent(float p) {
+	p = int(p * 100 + 0.5) / 100.0;
+	//printf("\r");
+	cout << "[";
+	int a = p / 10;
+	for (int i = 0; i < a; i++) {
+		cout << "█";
+	}
+	if (int(p) % 10 >= 5) {
+		a++;
+		cout << "▌";
+	}
+	for (;a < 10; a++) {
+		cout << " ";
+	}
+	cout << "] ";
+	cout << p << "%     ";
 }
