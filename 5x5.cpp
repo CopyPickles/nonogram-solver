@@ -289,6 +289,7 @@ void hallSubmit(string solparams, string email) {
 	cli.set_keep_alive(true);
 	cli.set_connection_timeout(15, 0);
 	string body = uriEncode("submitscore=1&solparams=" + solparams + "&robot=&email=" + email);
+	cout << body << endl;
 	auto res = cli.Post("/hallsubmit.php", body, "application/x-www-form-urlencoded");
 	if (res->status == 302) {
 		cout << "[LOG] hall submit returned 302, It's OK." << endl;
@@ -380,6 +381,6 @@ void printPercent(float p) {
 		cout << " ";
 	}
 	cout << "] ";
-	cout << p << "%   ";
+	cout << p << "%   \b\b\b";
 	cout.flush();
 }
