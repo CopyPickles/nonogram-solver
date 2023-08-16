@@ -15,9 +15,9 @@ using namespace chrono;
 
 struct Puzzle;
 class Map;
-Puzzle get5x5(string token);
-string submit(Puzzle p, Map m, string token);
-void hallSubmit(string solparams, string token);
+Puzzle get5x5();
+string submit(Puzzle p, Map m);
+void hallSubmit(string solparams, string encodedEmail);
 void dfs(int t, Map m, map<string, string>& bru, md5::MD5& hasher);
 string replaceax(string s, string a, string x);
 string uriEncode(string s);
@@ -242,21 +242,15 @@ string submit(Puzzle p, string serialize) {
 	httplib::Client cli("https://www.puzzle-nonograms.com");
 	cli.set_keep_alive(true);
 	cli.set_connection_timeout(15, 0);
+	string body = "robot=&b=1&size=0&param=" +
+		uriEncode(p.param) +
+		"&w=5&h=5&ansH=" + uriEncode(serialize) +
+		"&ready=%2B%2B%2BDone%2B%2B%2B";
 	httplib::Headers headers{
 		{ "User-Agent", "Mozilla/5.0 (Windows NT 10.0; Win64; x64; rv:109.0) Gecko/20100101 Firefox/116.0" },
 		{ "Content-Type", "application/x-www-form-urlencoded" }
 	};
-	httplib::Params params{
-		{ "robot", "1" },
-		{ "b", "1" },
-		{ "size", "0" },
-		{ "param", p.param },
-		{ "w", "5" },
-		{ "h", "5" },
-		{ "ansH", serialize },
-		{ "ready", "+++Done+++" }
-	};
-	auto res = cli.Post("/", headers, params);
+	auto res = cli.Post("/", headers, body, "application/x-www-form-urlencoded");
 	if (res->status != 200) {
 		cout << "[ERR] http POST faild when submitting, status code: " << res->status << endl;
 		return "";
@@ -283,29 +277,58 @@ string submit(Puzzle p, string serialize) {
 	return buff;
 }
 
-void hallSubmit(string solparams, string email) {
+void hallSubmit(string solparams, string encodedEmail) {
 	httplib::Client cli("https://www.puzzle-nonograms.com");
 	cli.set_follow_location(true);
-	cli.set_keep_alive(true);
-	cli.set_connection_timeout(15, 0);
-	string body = uriEncode("submitscore=1&solparams=" + solparams + "&robot=&email=" + email);
+	string body = "submitscore=1&solparams=" + uriEncode(solparams) + "&robot=&email=" + encodedEmail;
 	cout << body << endl;
-	auto res = cli.Post("/hallsubmit.php", body, "application/x-www-form-urlencoded");
+	httplib::Headers headers = {
+		{ "User-Agent", "Mozilla/5.0 (Windows NT 10.0; Win64; x64; rv:109.0) Gecko/20100101 Firefox/116.0" }//,
+		//{ "Content-Type", "application/x-www-form-urlencoded" }
+	};
+	httplib::Params params{
+		{ "submitscore", "1" },
+		{ "solparams", uriEncode(solparams) },
+		{ "robot", "5" },
+		{ "email", "h2so4@mhyc.eu.org" }
+	};
+	//auto res = cli.Post("/hallsubmit.php", headers, params); // 200 113
+	auto res = cli.Post("/hallsubmit.php", body, "application/x-www-form-urlencoded"); //400
+	//auto res = cli.Post("/hallsubmit.php", body, "multipart/form-data"); //200 no address
+	//auto res = cli.Post("/hallsubmit.php", headers, body, "application/x-www-form-urlencoded");
+	// content type in headers: 400
+	// not in: 400
+	//auto res = cli.Post("/hallsubmit.php", body.c_str(), size_t(sizeof(body)), "application/x-www-form-urlencoded");
+	// 200 no address
 	if (res->status == 302) {
-		cout << "[LOG] hall submit returned 302, It's OK." << endl;
+		cout << "[LOG] hall submit returned 302 OK" << endl;
 	}
 	else {
 		cout << "[ERR] hall submit faild, status code: " << res->status << endl;
+		cout << "[LOG] Content-Type: " << res->get_header_value("Content-Type") << endl;
+		try
+		{
+			cout << res->body;
+		}
+		catch (const exception& e)
+		{
+			cout << e.what() << endl;
+		}
 	}
 	return;
 }
 
 
 int main() {
-
 	string email = "h2so4@mhyc.eu.org";
-
 	cout << "[LOG] email: " << email << endl;
+	email = uriEncode(email);
+
+	while (1) {
+		string s;
+		cin >> s;
+		hallSubmit(s, email);
+	}
 
 	map<string, string> bru;
 	Map m;
@@ -329,7 +352,7 @@ int main() {
 
 		cout << bru[p.hash] << endl;
 
-		usleep(7 * 1000000);
+		usleep(10 * 1000000);
 
 		string solparam = submit(p, bru[p.hash]);
 
