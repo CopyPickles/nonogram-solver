@@ -212,7 +212,7 @@ Puzzle get5x5() {
 		buff += ress[i];
 	}
 	puz.task = buff;
-	cout << "[LOG] task found: " << buff << endl;
+	//cout << "[LOG] task found: " << buff << endl;
 	i = ress.find(hashMark);
 	if (i >= ress.length()) {
 		cout << "[ERR] no hash found" << endl;
@@ -223,7 +223,7 @@ Puzzle get5x5() {
 		buff += ress[i];
 	}
 	puz.hash = buff;
-	cout << "[LOG] hash found: " << buff << endl;
+	//cout << "[LOG] hash found: " << buff << endl;
 	i = ress.find(paramMark);
 	if (i >= ress.length()) {
 		cout << "[ERR] no param found" << endl;
@@ -234,7 +234,7 @@ Puzzle get5x5() {
 		buff += ress[i];
 	}
 	puz.param = buff;
-	cout << "[LOG] param found" << endl;
+	//cout << "[LOG] param found" << endl;
 	return puz;
 }
 
@@ -242,7 +242,7 @@ string submit(Puzzle p, string serialize) {
 	httplib::Client cli("https://www.puzzle-nonograms.com");
 	cli.set_keep_alive(true);
 	cli.set_connection_timeout(15, 0);
-	string body = "robot=&b=1&size=0&param=" +
+	string body = "robot=1&b=1&size=0&param=" +
 		uriEncode(p.param) +
 		"&w=5&h=5&ansH=" + uriEncode(serialize) +
 		"&ready=%2B%2B%2BDone%2B%2B%2B";
@@ -280,8 +280,10 @@ string submit(Puzzle p, string serialize) {
 void hallSubmit(string solparams, string encodedEmail) {
 	httplib::Client cli("https://www.puzzle-nonograms.com");
 	cli.set_follow_location(true);
-	string body = "submitscore=1&solparams=" + uriEncode(solparams) + "&robot=&email=" + encodedEmail;
+	string body = "submitscore=1&solparams=" + uriEncode(solparams) + "&robot=1&email=" + encodedEmail;
 	cout << body << endl;
+	return;
+	
 	httplib::Headers headers = {
 		{ "User-Agent", "Mozilla/5.0 (Windows NT 10.0; Win64; x64; rv:109.0) Gecko/20100101 Firefox/116.0" }//,
 		//{ "Content-Type", "application/x-www-form-urlencoded" }
@@ -289,7 +291,7 @@ void hallSubmit(string solparams, string encodedEmail) {
 	httplib::Params params{
 		{ "submitscore", "1" },
 		{ "solparams", uriEncode(solparams) },
-		{ "robot", "5" },
+		{ "robot", "1" },
 		{ "email", "h2so4@mhyc.eu.org" }
 	};
 	//auto res = cli.Post("/hallsubmit.php", headers, params); // 200 113
@@ -305,7 +307,6 @@ void hallSubmit(string solparams, string encodedEmail) {
 	}
 	else {
 		cout << "[ERR] hall submit faild, status code: " << res->status << endl;
-		cout << "[LOG] Content-Type: " << res->get_header_value("Content-Type") << endl;
 		try
 		{
 			cout << res->body;
@@ -324,23 +325,17 @@ int main() {
 	cout << "[LOG] email: " << email << endl;
 	email = uriEncode(email);
 
-	while (1) {
-		string s;
-		cin >> s;
-		hallSubmit(s, email);
-	}
-
 	map<string, string> bru;
 	Map m;
 	md5::MD5 hasher;
 
 	auto start = system_clock::now();
-	cout << "[LOG] start dfs init" << endl;
+	cout << "[LOG] start init" << endl;
 	int cnt = 0;
 	dfs(0, m, bru, hasher, cnt);
 	auto end = system_clock::now();
 	auto duration = duration_cast<microseconds>(end - start);
-	cout << endl << "[LOG] dfs init end, time cost: " <<
+	cout << endl << "[LOG] init end, time cost: " <<
 		double(duration.count()) * microseconds::period::num / microseconds::period::den
 		<< endl;
 
@@ -349,14 +344,14 @@ int main() {
 	while (next) {
 
 		Puzzle p = get5x5();
-
-		cout << bru[p.hash] << endl;
-
-		usleep(10 * 1000000);
-
 		string solparam = submit(p, bru[p.hash]);
 
 		hallSubmit(solparam, email);
+
+		cout << "Input 'q' to quit, input anything other to continue: ";
+		string s;
+		cin >> s;
+		next = s != "q";
 
 	}
 
